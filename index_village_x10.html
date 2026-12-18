@@ -1,0 +1,1373 @@
+<!DOCTYPE html>
+<html lang="es-VE">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Culebrita</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
+  body { background: #0b0b14; font-family: Arial, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
+  canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; touch-action: none; }
+  #overlay {
+    position: fixed; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 14px;
+    padding: max(22px, env(safe-area-inset-top)) 22px max(22px, env(safe-area-inset-bottom));
+    background: rgba(0, 0, 0, 0.62); color: #fff; text-align: center; z-index: 5;
+    overflow-y: auto; justify-content: safe center;
+  }
+  @media (max-height: 430px) {
+    #overlay { gap: 8px; padding-top: max(10px, env(safe-area-inset-top)); padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+    #overlay h1 { font-size: 28px; }
+    #overlay p { font-size: 13px; line-height: 1.3; }
+    #overlay button { min-height: 44px; padding: 9px 36px; }
+    #stakeInput { font-size: 20px; padding: 6px 12px; }
+  }
+  #overlay h1 { margin: 0; font-size: clamp(32px, 8vw, 44px); }
+  #overlay p { margin: 0; max-width: 360px; line-height: 1.45; color: #cfd3e6; font-size: clamp(14px, 3.8vw, 17px); }
+  #overlay p.result-score {
+    max-width: calc(100vw - 32px);
+    margin-top: 4px;
+    color: #FFD43B;
+    font-size: clamp(38px, 12vw, 68px);
+    font-weight: 900;
+    line-height: 1.05;
+    letter-spacing: -1px;
+    text-shadow: 0 3px 16px rgba(255, 190, 30, .35);
+    overflow-wrap: anywhere;
+  }
+  #overlay button {
+    font-size: 20px; padding: 13px 40px; border: 0; border-radius: 12px;
+    background: #00e08a; color: #05140d; cursor: pointer; font-weight: 700;
+    min-height: 50px; touch-action: manipulation;
+  }
+  #mobileBoost {
+    display: none; position: fixed; z-index: 4; right: max(18px, env(safe-area-inset-right));
+    bottom: max(22px, env(safe-area-inset-bottom)); width: 78px; height: 78px;
+    border: 2px solid rgba(255,255,255,.72); border-radius: 50%;
+    background: rgba(8,18,32,.76); color: #ffd54a; padding: 0;
+    box-shadow: 0 4px 18px rgba(0,0,0,.35); touch-action: none;
+    display: none; align-items: center; justify-content: center;
+  }
+  #mobileBoost svg { width: 46%; height: 46%; fill: currentColor; pointer-events: none; filter: drop-shadow(0 0 5px rgba(255,200,40,.65)); }
+  #mobileBoost:active, #mobileBoost.active { background: rgba(0,224,138,.82); color: #06170f; transform: scale(.96); }
+  @media (pointer: coarse), (max-width: 700px) {
+    #mobileBoost { display: flex; }
+  }
+  @media (max-width: 420px) {
+    #mobileBoost { width: 68px; height: 68px; }
+  }
+  #stakeBox { display: flex; flex-direction: column; align-items: center; gap: 8px; width: min(320px, 100%); }
+  #stakeBox label { font-size: 15px; color: #cfd3e6; font-weight: 700; }
+  #stakeInput {
+    width: 100%; font-size: 24px; font-weight: 800; text-align: center; padding: 10px 14px;
+    border: 2px solid #FFD43B; border-radius: 12px; background: rgba(8,13,27,.9); color: #fff;
+    user-select: text; -webkit-user-select: text; touch-action: manipulation; outline: none;
+  }
+  #stakeInput:focus { border-color: #00e08a; }
+  #stakeInfo { font-size: 15px; color: #cfd3e6; }
+  #stakeInfo b { color: #FFD43B; font-size: 18px; }
+  #stakeNote { font-size: 12px; color: #8f97b5; }
+  /* --- экран победы как на видео: плашка с галочкой, суммой и двумя кнопками --- */
+  #overlay.win { background: rgba(4, 10, 12, 0.62); padding-left: 0; padding-right: 0; }
+  #winPanel {
+    display: none; width: 100%; padding: 26px 16px 30px; flex-direction: column; align-items: center; gap: 16px;
+    background: linear-gradient(180deg, rgba(36, 50, 16, .60), rgba(8, 14, 12, .88));
+    border-top: 1px solid rgba(190, 230, 90, .38); border-bottom: 1px solid rgba(190, 230, 90, .24);
+  }
+  .win-badge {
+    position: relative; width: 92px; height: 92px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle at 35% 28%, #eaff95, #a2de33 62%, #7fbd1f);
+    box-shadow: 0 0 0 6px rgba(170, 230, 60, .22), 0 0 34px rgba(170, 230, 60, .55);
+  }
+  .win-badge svg { width: 48px; height: 48px; fill: none; stroke: #17240a; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+  .win-badge .sp { position: absolute; color: #d9ff6a; line-height: 1; text-shadow: 0 0 8px rgba(190, 240, 90, .8); animation: spark 1.8s ease-in-out infinite; }
+  .win-badge .s1 { left: -34px; top: 8px; font-size: 18px; }
+  .win-badge .s2 { right: -30px; bottom: 6px; font-size: 13px; animation-delay: .6s; }
+  @keyframes spark { 0%, 100% { opacity: .35; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.15); } }
+  #winAmount {
+    max-width: calc(100vw - 24px); font-size: clamp(44px, 13.5vw, 84px); font-weight: 900; line-height: 1.05; letter-spacing: -1px;
+    color: #f1ffc4; text-shadow: 0 0 24px rgba(190, 240, 90, .45), 0 4px 0 rgba(0, 0, 0, .35); overflow-wrap: anywhere;
+  }
+  .win-btns { display: flex; gap: 12px; }
+  #overlay .win-btns button { width: 66px; height: 66px; min-height: 0; padding: 0; border-radius: 14px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .win-btns svg { width: 30px; height: 30px; fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  #overlay #winAgain { background: #d9ff4a; border: 3px solid #f1ff9a; box-shadow: 0 0 22px rgba(217, 255, 74, .45); }
+  #winAgain svg { stroke: #17240a; }
+  #overlay #winHome { background: #101719; border: 1px solid rgba(255, 255, 255, .12); }
+  #winHome svg { stroke: #e8eef0; }
+  #overlay #soundBtn {
+    position: absolute; top: max(14px, env(safe-area-inset-top)); right: 14px; width: 46px; height: 46px; min-height: 0 !important; padding: 0 !important;
+    border-radius: 50% !important; background: rgba(0, 0, 0, .45) !important; border: 1px solid rgba(255, 255, 255, .25) !important; color: #fff; font-size: 22px !important;
+    display: flex; align-items: center; justify-content: center;
+  }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="overlay">
+  <h1 id="title">Culebrita</h1>
+  <p id="text">En el teléfono, mueve la culebrita con el dedo por la pantalla. Mantén presionado el botón del rayo ⚡ para ir más rápido. En la computadora, usa el mouse y la barra espaciadora.</p>
+  <div id="stakeBox">
+    <label for="stakeInput">Tu apuesta (Bs)</label>
+    <input id="stakeInput" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="7">
+    <div id="stakeInfo">Salida disponible al llegar a <b id="targetValue">0</b> Bs (×<span id="multLabel">10</span>)</div>
+    <div id="stakeNote">DEMO: saldo virtual, sin dinero real.</div>
+  </div>
+  <button id="playBtn">Jugar</button>
+  <div id="winPanel">
+    <div class="win-badge"><span class="sp s1">✦</span><span class="sp s2">✦</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12.8l4.2 4.2L18.5 7.6"/></svg></div>
+    <div id="winAmount">0 Bs</div>
+    <div class="win-btns">
+      <button id="winAgain" aria-label="Jugar de nuevo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v4.6h-4.6"/></svg></button>
+      <button id="winHome" aria-label="Inicio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.2 12 4.5l8 6.7"/><path d="M6.2 10v9.5h11.6V10"/></svg></button>
+    </div>
+  </div>
+  <button id="soundBtn" aria-label="Sonido">🔊</button>
+</div>
+<div id="safeProbe" style="position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;padding-top:env(safe-area-inset-top)"></div>
+<button id="mobileBoost" aria-label="Acelerar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.6 1.8 4.6 13.4h5.6l-1.4 8.8 9.4-12.2h-5.8z"/></svg></button>
+
+<script>
+// ============================================================
+//  НАСТРОЙКИ. Меняй числа здесь и обновляй страницу (F5).
+// ============================================================
+const CONFIG = {
+  WORLD: 2600,          // размер поля (квадрат)
+  FOOD_COUNT: 500,      // сколько шариков еды на поле
+  BOT_COUNT: 12,        // сколько ботов
+  // --- «Глупость» ботов (легко убить, но друг в друга почти не врезаются) ---
+  BOT_IGNORE_PLAYER: 0.97,    // шанс, что бот не заметил игрока при проверке: ползёт прямо в его тело и погибает (друг друга боты объезжают)
+  BOT_SPEED_MULT: 0.85,       // боты ползут на 15% медленнее игрока (их легче догнать и перерезать путь)
+  BOT_TURN_SPEED: 0.065,      // поворачивают чуть хуже игрока (у игрока 0.07)
+  BOT_WALL_MARGIN: 240,       // за сколько пикселей до стены бот начинает разворот
+  BOT_DANGER_DIST: 100,       // на каком расстоянии бот замечает чужое тело
+  BOT_REACT_TICKS: 4,         // как часто бот смотрит по сторонам (кадров)
+  BOT_BLIND_CHANCE: 0.03,     // шанс, что бот не заметил опасность
+  BOT_FOOD_TICKS: 25,         // как часто бот ищет еду (кадров)
+  BOT_FOOD_RANGE: 330,        // как далеко бот видит еду
+  BOT_FOOD_CHANCE: 0.8,       // шанс, что бот поедет к найденной еде, а не бродит бесцельно
+  SPEED: 3,             // обычная скорость
+  BOOST_SPEED: 6,       // скорость при ускорении
+  TURN_SPEED: 0.07,     // как быстро змея поворачивает
+  START_LENGTH: 12,     // начальная длина
+  FOOD_POINTS: 100,    // очки за обычный шарик еды
+  BOT_DROP_PER_SEGMENT: 750,  // сколько очков выпадает из бота с КАЖДОГО сегмента тела
+  BOT_COINS_PER_SEGMENT: 10,  // на сколько монет это делится (750 / 10 = 75 очков за монету)
+  BOT_START_SCORE_MIN: 2000,  // стартовые очки ботов (как в видео, у ботов уже есть счёт)
+  BOT_START_SCORE_MAX: 20000,
+  COIN_SOFT_LIMIT: 6000,      // если монет больше, далёкие от камеры монеты СЛИВАЮТСЯ в более крупные (золото не пропадает, сумма сохраняется)
+  COIN_BASE_VALUE: 75,        // «обычная» монета; из змеи выпадает столько монет, сколько нужно, чтобы в сумме вышел ровно её баланс
+  MAX_DROP_COINS: 2500,       // максимум монет из одной змеи (если баланс огромный, монеты крупнее)
+  DROP_PLAYER_GOLD: true,     // игрок при смерти тоже оставляет на поле весь свой баланс
+  PLAYER_COIN_POINTS: 300, // очки за монету игрока
+  GROWTH_SCORE_STEP: 1000, // каждые N очков добавляется 1 сегмент
+  SEG_DIST: 18,         // расстояние между кружками тела (в 2 раза больше)
+
+  // --- Ставка и выход ---
+  DEFAULT_STAKE: 7000,        // ставка по умолчанию (можно вписать свою)
+  MIN_STAKE: 1,               // минимальная ставка
+  MAX_STAKE: 1000000,         // максимальная ставка
+  EXIT_MULTIPLIER: 10,        // выйти можно при счёте = ставка × 10 (7000 -> 70000)
+  LOCKED_EXIT: 'block',       // 'block' — до цели борт не выпускает; 'lose' — касание борта до цели = проигрыш
+  MAX_SEGMENTS: 600,          // предел длины змеи, чтобы игра не тормозила
+
+  PLAYER_COLOR: '#F4C430',
+  BG_COLOR: '#1b1b2f',
+  OUTSIDE_COLOR: '#070c13',
+  GRID_COLOR: '#26263f',
+  BORDER_COLOR: '#ff3b5c',
+  FOOD_COLORS: ['#ff4d6d', '#ffd166', '#4cc9f0', '#b388ff', '#ff9f1c', '#80ed99'],
+  // Необычные скины ботов, как в видео (тигр, розовая, далматин, голубая...)
+  SKINS: [
+    { country: 'Tigre',    colors: ['#F28C28', '#24130a', '#F28C28'], pattern: 'tiger' },
+    { country: 'Rosa',     colors: ['#E85D9A', '#FBC1DA', '#E85D9A'], pattern: 'pink' },
+    { country: 'Violeta',  colors: ['#8E5BE0', '#DCC8FF', '#8E5BE0'], pattern: 'pink' },
+    { country: 'Dálmata',  colors: ['#F4EBD8', '#E8742A', '#F4EBD8'], pattern: 'spots' },
+    { country: 'Celeste',  colors: ['#27C3E6', '#FFFFFF', '#27C3E6'], pattern: 'cyan' },
+    { country: 'Lima',     colors: ['#7BD34A', '#FFFFFF', '#7BD34A'], pattern: 'cyan' }
+  ],
+  FLAGS: [
+    { country: 'Венесуэла', colors: ['#FCD116', '#003893', '#CF142B'], pattern: 'horizontal' },
+    { country: 'Бразилия', colors: ['#009739', '#FFDF00', '#002776'], pattern: 'brazil' },
+    { country: 'Колумбия', colors: ['#FCD116', '#003893', '#CE1126'], pattern: 'colombia' },
+    { country: 'Аргентина', colors: ['#74ACDF', '#FFFFFF', '#74ACDF'], pattern: 'horizontal' },
+    { country: 'Мексика', colors: ['#006847', '#FFFFFF', '#CE1126'], pattern: 'vertical' },
+    { country: 'Чили', colors: ['#FFFFFF', '#D52B1E', '#0039A6'], pattern: 'chile' },
+    { country: 'Перу', colors: ['#D91023', '#FFFFFF', '#D91023'], pattern: 'vertical' },
+    { country: 'Уругвай', colors: ['#FFFFFF', '#0038A8', '#FFFFFF'], pattern: 'horizontal' },
+    { country: 'Парагвай', colors: ['#D52B1E', '#FFFFFF', '#0038A8'], pattern: 'horizontal' },
+    { country: 'Эквадор', colors: ['#FFD100', '#034EA2', '#ED1C24'], pattern: 'colombia' },
+    { country: 'Боливия', colors: ['#D52B1E', '#F9E300', '#007A3D'], pattern: 'horizontal' },
+    { country: 'Куба', colors: ['#002A8F', '#FFFFFF', '#CF142B'], pattern: 'cuba' },
+    { country: 'Доминиканская Республика', colors: ['#002D62', '#FFFFFF', '#CE1126'], pattern: 'squares' },
+    { country: 'Гватемала', colors: ['#4997D0', '#FFFFFF', '#4997D0'], pattern: 'vertical' },
+    { country: 'Гондурас', colors: ['#0073CF', '#FFFFFF', '#0073CF'], pattern: 'horizontal' },
+    { country: 'Сальвадор', colors: ['#0047AB', '#FFFFFF', '#0047AB'], pattern: 'horizontal' },
+    { country: 'Никарагуа', colors: ['#0067C6', '#FFFFFF', '#0067C6'], pattern: 'horizontal' },
+    { country: 'Коста-Рика', colors: ['#002B7F', '#FFFFFF', '#CE1126'], pattern: 'costa' },
+    { country: 'Панама', colors: ['#FFFFFF', '#DA121A', '#005293'], pattern: 'panama' },
+    { country: 'Гайана', colors: ['#009E49', '#FCD116', '#CE1126'], pattern: 'guyana' },
+    { country: 'США', colors: ['#B22234', '#FFFFFF', '#3C3B6E'], pattern: 'horizontal' },
+    { country: 'Канада', colors: ['#D80621', '#FFFFFF', '#D80621'], pattern: 'vertical' },
+    { country: 'Ямайка', colors: ['#009B3A', '#FED100', '#000000'], pattern: 'cross' },
+    { country: 'Гаити', colors: ['#00209F', '#FFFFFF', '#D21034'], pattern: 'horizontal' },
+    { country: 'Нигерия', colors: ['#008751', '#FFFFFF', '#008751'], pattern: 'vertical' },
+    { country: 'ЮАР', colors: ['#007749', '#FFB81C', '#DE3831'], pattern: 'southafrica' },
+    { country: 'Кения', colors: ['#000000', '#BB0000', '#006600'], pattern: 'horizontal' },
+    { country: 'Гана', colors: ['#CE1126', '#FCD116', '#006B3F'], pattern: 'horizontal' },
+    { country: 'Марокко', colors: ['#C1272D', '#006233', '#C1272D'], pattern: 'horizontal' },
+    { country: 'Египет', colors: ['#CE1126', '#FFFFFF', '#000000'], pattern: 'horizontal' },
+    { country: 'Сенегал', colors: ['#00853F', '#FDEF42', '#E31B23'], pattern: 'vertical' },
+    { country: 'Камерун', colors: ['#007A5E', '#CE1126', '#FCD116'], pattern: 'vertical' },
+    { country: 'Эфиопия', colors: ['#078930', '#FCDD09', '#DA121A'], pattern: 'horizontal' },
+    { country: 'Тунис', colors: ['#E70013', '#FFFFFF', '#E70013'], pattern: 'horizontal' },
+    { country: 'Алжир', colors: ['#006233', '#FFFFFF', '#D21034'], pattern: 'vertical' },
+    { country: 'Ангола', colors: ['#CC092F', '#000000', '#CC092F'], pattern: 'horizontal' },
+    { country: 'Ботсвана', colors: ['#75AADB', '#FFFFFF', '#000000'], pattern: 'horizontal' },
+    { country: 'Танзания', colors: ['#1EB53A', '#FCD116', '#00A3DD'], pattern: 'diagonal' },
+    { country: 'Уганда', colors: ['#000000', '#FCDC04', '#D90000'], pattern: 'horizontal' },
+    { country: 'Замбия', colors: ['#198A00', '#DE2010', '#000000'], pattern: 'horizontal' },
+    { country: 'Зимбабве', colors: ['#006400', '#FFD200', '#D40000'], pattern: 'horizontal' },
+    { country: 'Кот-д’Ивуар', colors: ['#F77F00', '#FFFFFF', '#009E60'], pattern: 'vertical' }
+  ]
+};
+
+// ============================================================
+//  Подготовка
+// ============================================================
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+
+// Фон-джунгли рисуется кодом (см. makeJungleTile ниже), внешних картинок не нужно.
+let W, H, DPR = 1, safeTop = 0;
+const fmt = n => String(Math.floor(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+function resize() {
+  W = window.innerWidth;
+  H = window.innerHeight;
+  const probe = document.getElementById('safeProbe');
+  safeTop = probe ? (parseFloat(getComputedStyle(probe).paddingTop) || 0) : 0;
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.round(W * DPR);
+  canvas.height = Math.round(H * DPR);
+  canvas.style.width = W + 'px';
+  canvas.style.height = H + 'px';
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+resize();
+addEventListener('resize', resize);
+addEventListener('orientationchange', () => setTimeout(resize, 120));
+
+const half = CONFIG.WORLD / 2;      // поле идёт от -half до +half
+let snakes = [];                    // все змеи (и игрок, и боты)
+let food = [];                      // красные шарики-еда
+let coins = [];                     // монеты (падают из погибших змей)
+let floaters = [];                  // всплывающие «+123 Bs»
+let botCheck = 0;
+let tickN = 0;
+let player = null;                  // змея игрока (null, пока не нажали «Играть»)
+let cam = { x: 0, y: 0 };           // куда смотрит камера
+const mouse = { x: innerWidth / 2 + 100, y: innerHeight / 2 };
+let boostKey = false;
+
+const rand = (a, b) => a + Math.random() * (b - a);
+
+// ============================================================
+//  Еда
+// ============================================================
+function addFood(x, y, value) {
+  food.push({ x, y, v: value, r: 5 });
+}
+function spawnFood() {
+  addFood(rand(-half + 20, half - 20), rand(-half + 20, half - 20), CONFIG.FOOD_POINTS);
+}
+
+// Размер монеты растёт вместе с номиналом (после слияния монеты крупнее).
+function coinRadius(v) {
+  return 6.5 * Math.min(2.2, Math.max(1, 1 + 0.3 * Math.log2(Math.max(1, v) / CONFIG.COIN_BASE_VALUE)));
+}
+// Монета НИКОГДА не удаляется сама: только съедается или сливается с соседними (см. compactCoins).
+function addCoin(x, y, value = 1) {
+  const m = 12;
+  x = Math.max(-half + m, Math.min(half - m, x));   // монеты не должны оказываться за бортом
+  y = Math.max(-half + m, Math.min(half - m, y));
+  coins.push({ x, y, v: value, r: coinRadius(value), coin: true });
+}
+// Если монет слишком много, далёкие от камеры монеты склеиваются по 4 штуки в одну.
+// Общая сумма золота при этом не меняется, а то, что рядом с игроком, не трогается.
+function compactCoins() {
+  if (coins.length <= CONFIG.COIN_SOFT_LIMIT) return;
+  const CELL = 140, nearX = W / 2 + 250, nearY = H / 2 + 250;
+  const out = [], groups = new Map();
+  for (const c of coins) {
+    if (Math.abs(c.x - cam.x) < nearX && Math.abs(c.y - cam.y) < nearY) { out.push(c); continue; }
+    const key = Math.floor(c.x / CELL) + ',' + Math.floor(c.y / CELL);
+    let g = groups.get(key);
+    if (!g) groups.set(key, g = []);
+    g.push(c);
+  }
+  for (const g of groups.values()) {
+    for (let i = 0; i < g.length; i += 4) {
+      const chunk = g.slice(i, i + 4);
+      if (chunk.length === 1) { out.push(chunk[0]); continue; }
+      let v = 0, x = 0, y = 0;
+      for (const c of chunk) { v += c.v; x += c.x; y += c.y; }
+      out.push({ x: x / chunk.length, y: y / chunk.length, v, r: coinRadius(v), coin: true });
+    }
+  }
+  coins = out;
+}
+// Из змеи выпадает РОВНО её баланс: сумма номиналов всех монет = total.
+function dropGold(s, total) {
+  total = Math.floor(total);
+  if (total <= 0) return;
+  const segs = s.segs, nSeg = segs.length;
+  const n = Math.max(1, Math.min(total, CONFIG.MAX_DROP_COINS,
+            Math.max(Math.ceil(total / CONFIG.COIN_BASE_VALUE), nSeg * 3)));
+  const base = Math.floor(total / n);
+  let rest = total - base * n;                       // остаток раздаём по +1, чтобы сумма сошлась точно
+  const spread = radius(s) * 0.85;
+  for (let k = 0; k < n; k++) {
+    const p = segs[Math.min(nSeg - 1, Math.floor(k * nSeg / n))];   // монеты равномерно по всей длине тела
+    const a = rand(0, Math.PI * 2), d = Math.sqrt(Math.random()) * spread;
+    let v = base;
+    if (rest > 0) { v++; rest--; }
+    addCoin(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, v);
+  }
+}
+
+// Спрайты (рисуются один раз, потом просто копируются на экран).
+function makePelletSprite() {
+  const c = document.createElement('canvas'); c.width = c.height = 48;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(24, 24, 2, 24, 24, 22);
+  gr.addColorStop(0, 'rgba(255,70,60,.75)'); gr.addColorStop(1, 'rgba(255,40,40,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 48, 48);
+  g.fillStyle = '#ff4338'; g.beginPath(); g.arc(24, 24, 7.5, 0, Math.PI * 2); g.fill();
+  g.fillStyle = 'rgba(255,200,190,.8)'; g.beginPath(); g.arc(22, 22, 2.4, 0, Math.PI * 2); g.fill();
+  return c;
+}
+function makeCoinSprite() {
+  const S = 52, C = 26;                 // размер спрайта и центр; радиус самой монеты 17
+  const c = document.createElement('canvas'); c.width = c.height = S;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(C, C, 9, C, C, 25);
+  gr.addColorStop(0, 'rgba(255,190,40,.55)'); gr.addColorStop(1, 'rgba(255,190,40,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, S, S);
+  g.fillStyle = '#A8690A'; g.beginPath(); g.arc(C, C, 17, 0, Math.PI * 2); g.fill();
+  const body = g.createLinearGradient(C - 14, C - 14, C + 14, C + 14);
+  body.addColorStop(0, '#FFE98A'); body.addColorStop(1, '#F0A91B');
+  g.fillStyle = body; g.beginPath(); g.arc(C, C, 15, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = 'rgba(255,245,190,.9)'; g.lineWidth = 1.6;
+  g.beginPath(); g.arc(C, C, 11.5, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = '#7a4c05'; g.fillRect(C - 5, C - 5, 10, 10);          // квадратное отверстие, как в видео
+  g.fillStyle = '#c98a10'; g.fillRect(C - 3.5, C - 3.5, 7, 7);
+  return c;
+}
+const pelletSprite = makePelletSprite();
+const coinSprite = makeCoinSprite();
+
+// Фон: готовая картинка 1024×1024 (телефону не нужно её рассчитывать).
+// Фон: рисуется кодом при запуске. Две карты как в видео: 'village' (деревня с домиками) и 'lake' (горы и озёра).
+// Выбрать карту: добавь к адресу ?map=lake или ?map=village. Без параметра — случайная.
+const bgTile = (function makeBgTile() {
+  const T = 1024, c = document.createElement('canvas'); c.width = c.height = T;
+  const g = c.getContext('2d');
+  const q = new URLSearchParams(location.search).get('map');
+  const theme = (q === 'lake' || q === 'village') ? q : (Math.random() < 0.5 ? 'village' : 'lake');
+  let seed = theme === 'village' ? 7 : 19;
+  const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const wrap = fn => { for (const dx of [-T, 0, T]) for (const dy of [-T, 0, T]) { g.save(); g.translate(dx, dy); fn(); g.restore(); } };
+  const pal = theme === 'village' ? [[88,94,104],[102,106,114],[78,84,94],[110,112,118],[94,92,100]] : [[84,100,92],[96,110,100],[74,90,86],[104,112,104],[88,98,104]];
+  g.fillStyle = theme === 'village' ? '#3a3e48' : '#34423f'; g.fillRect(0, 0, T, T);
+  // булыжная мозаика
+  const N = 26, cs = T / N;
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    const cx = (i + .5 + (R() - .5) * .5) * cs, cy = (j + .5 + (R() - .5) * .5) * cs, p = pal[(R() * pal.length) | 0], sh = (R() - .5) * 16;
+    const pts = 8, rr = cs * (.5 + R() * .08); g.beginPath();
+    for (let k = 0; k < pts; k++) { const a = k / pts * 6.283 + R() * .3, r = rr * (.82 + R() * .3); const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r; k ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.closePath(); g.fillStyle = `rgb(${p[0]+sh|0},${p[1]+sh|0},${p[2]+sh|0})`; g.strokeStyle = 'rgba(20,22,30,.55)'; g.lineWidth = 2;
+    wrap(() => { g.fill(); g.stroke(); });
+  }
+  const flag = (x, y, w, h) => wrap(() => {
+    g.fillStyle = '#e8dcc0'; g.fillRect(x - 5, y - 5, w + 10, h + 10);
+    g.fillStyle = '#f2c618'; g.fillRect(x, y, w, h / 3); g.fillStyle = '#1f4fa8'; g.fillRect(x, y + h / 3, w, h / 3); g.fillStyle = '#cc2a2a'; g.fillRect(x, y + h * 2 / 3, w, h / 3);
+    g.fillStyle = '#fff'; for (let k = 0; k < 8; k++) { const a = Math.PI + (k + .5) / 8 * Math.PI; g.beginPath(); g.arc(x + w / 2 + Math.cos(a) * w * .27, y + h * .5 + Math.sin(a) * h * .18 + h * .12, 2, 0, 6.3); g.fill(); }
+  });
+  const tree = (x, y, s) => wrap(() => {
+    g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(x + 4, y + 30 * s, 34 * s, 10 * s, 0, 0, 6.3); g.fill();
+    g.fillStyle = '#5b3a20'; g.fillRect(x - 4 * s, y, 8 * s, 30 * s);
+    for (const [dx, dy, r, col] of [[-14, 0, 22, '#2f6b2a'], [14, 2, 22, '#37782f'], [0, -16, 26, '#3f8a35'], [-6, -4, 18, '#4a9a3c']]) { g.fillStyle = col; g.beginPath(); g.arc(x + dx * s, y + dy * s, r * s, 0, 6.3); g.fill(); }
+    g.fillStyle = '#e83b3b'; for (let k = 0; k < 7; k++) { g.beginPath(); g.arc(x + (R() - .5) * 50 * s, y + (R() - .6) * 40 * s, 2.2 * s, 0, 6.3); g.fill(); }
+  });
+  const house = (x, y, w) => wrap(() => {
+    const h = w * .62;
+    g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(x + 8, y + 8, w, h + w * .3);
+    g.fillStyle = '#e6cfa6'; g.fillRect(x, y + w * .3, w, h);
+    g.fillStyle = '#c4572c'; g.beginPath(); g.moveTo(x - 10, y + w * .34); g.lineTo(x + w * .18, y); g.lineTo(x + w * .82, y); g.lineTo(x + w + 10, y + w * .34); g.closePath(); g.fill();
+    g.strokeStyle = '#8d3a1a'; g.lineWidth = 2; for (let k = 1; k < 5; k++) { g.beginPath(); g.moveTo(x + w * .18 - k * 3, y + k * w * .068); g.lineTo(x + w * .82 + k * 3, y + k * w * .068); g.stroke(); }
+    g.fillStyle = '#5a3418'; g.fillRect(x + w * .12, y + w * .5, w * .16, w * .36);
+    g.fillStyle = '#3a2a22'; g.beginPath(); g.arc(x + w * .5, y + w * .52, w * .09, Math.PI, 0); g.fillRect(x + w * .41, y + w * .52, w * .18, w * .3); g.fill();
+    g.fillStyle = '#6b4a2a'; g.fillRect(x + w * .66, y + w * .5, w * .22, w * .3); g.fillStyle = '#2a2a30'; g.fillRect(x + w * .69, y + w * .53, w * .16, w * .22);
+    g.fillStyle = '#8a5a2a'; g.fillRect(x + w * .62, y + w * .44, w * .3, 4);
+  });
+  const pond = (x, y, rx, ry) => wrap(() => {
+    g.fillStyle = '#5d7e86'; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 6.3); g.fill(); g.strokeStyle = '#3d555c'; g.lineWidth = 5; g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.12)'; g.beginPath(); g.ellipse(x - rx * .2, y - ry * .3, rx * .5, ry * .18, 0, 0, 6.3); g.fill();
+  });
+  const mount = (x, y, w) => wrap(() => {
+    g.fillStyle = '#6a6e5a'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + w * .35, y - w * .3); g.lineTo(x + w * .55, y - w * .12); g.lineTo(x + w * .8, y - w * .35); g.lineTo(x + w, y); g.closePath(); g.fill();
+    g.fillStyle = '#8a8f78'; g.beginPath(); g.moveTo(x + w * .35, y - w * .3); g.lineTo(x + w * .55, y - w * .12); g.lineTo(x + w * .45, y); g.lineTo(x + w * .3, y); g.closePath(); g.fill();
+  });
+  const plant = (x, y, s) => wrap(() => {
+    g.strokeStyle = '#3f7a3a'; g.lineWidth = 3 * s; for (let k = -2; k <= 2; k++) { g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + k * 10 * s, y - 22 * s, x + k * 16 * s, y - 38 * s); g.stroke(); }
+    g.fillStyle = '#f2b822'; for (let k = -1; k <= 1; k++) { g.beginPath(); g.arc(x + k * 14 * s, y - 40 * s - Math.abs(k) * 4, 5 * s, 0, 6.3); g.fill(); }
+  });
+  if (theme === 'village') {
+    g.strokeStyle = 'rgba(175,95,60,.55)'; g.lineWidth = 16; for (let k = 0; k < 4; k++) { const y = R() * T; wrap(() => { g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(T * .3, y + 160, T * .6, y - 160, T, y + 40); g.stroke(); }); }
+    flag(80, 400, 130, 82); flag(640, 120, 130, 82); flag(420, 860, 130, 82);
+    for (const [x, y, w] of [[60,60,190],[480,40,170],[760,330,180],[250,540,190],[640,610,170],[90,820,170],[820,800,160]]) house(x, y, w);
+    for (const [x, y, s] of [[340,300,1],[560,380,1.15],[880,560,1],[40,640,1.1],[420,700,1],[260,860,1.2],[780,50,.9]]) tree(x, y, s);
+  } else {
+    for (const [x, y, rx, ry] of [[220,230,190,110],[760,170,150,90],[560,600,230,120],[130,760,140,90],[880,820,150,100]]) pond(x, y, rx, ry);
+    for (const [x, y, w] of [[380,420,230],[40,470,170],[700,420,210],[330,900,230]]) mount(x, y, w);
+    flag(520, 60, 130, 82); flag(60, 560, 130, 82); flag(760, 680, 130, 82); flag(300, 760, 130, 82);
+    for (const [x, y, s] of [[100,120,1],[470,330,1.1],[900,330,1],[640,860,1.1],[40,930,.9],[960,980,1],[300,560,1],[800,560,1]]) plant(x, y, s);
+  }
+  g.fillStyle = '#e83b3b'; for (let k = 0; k < 40; k++) { g.beginPath(); g.arc(R() * T, R() * T, 2.2, 0, 6.3); g.fill(); }
+  c.complete = true; c.naturalWidth = T;
+  return c;
+})();
+
+
+// ============================================================
+//  Змеи
+// ============================================================
+function getAvailableFlag(isPlayer) {
+  const used = new Set(snakes.map(s => s.flag.country));
+  if (isPlayer) return CONFIG.FLAGS.find(f => f.country === 'Венесуэла');
+  const free = list => list.filter(f => f.country !== 'Венесуэла' && !used.has(f.country));
+  const skins = free(CONFIG.SKINS), flags = free(CONFIG.FLAGS);
+  const pool = (skins.length && (Math.random() < 0.45 || !flags.length)) ? skins : flags;
+  if (!pool.length) return null;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+function createSnake(name, color, isPlayer) {
+  const flag = getAvailableFlag(isPlayer);
+  if (!flag) return null;
+
+  const a = rand(0, Math.PI * 2);
+  let x = 0, y = 0, foundClearSpace = false;
+  const minGap = 150;
+
+  // Несколько попыток найти место, где вся стартовая змейка не пересекается
+  // с игроком или другими ботами.
+  for (let attempt = 0; attempt < 180; attempt++) {
+    x = rand(-half + 350, half - 350);
+    y = rand(-half + 350, half - 350);
+    // новый бот не должен появляться «из воздуха» в поле зрения игрока
+    if (!isPlayer && player && snakes.includes(player) &&
+        Math.hypot(x - cam.x, y - cam.y) < Math.min(1100, Math.hypot(W, H) / 2 + 330)) continue;
+    let clear = true;
+
+    for (const other of snakes) {
+      for (let i = 0; i < other.segs.length; i += 2) {
+        const p = other.segs[i];
+        for (let j = 0; j < CONFIG.START_LENGTH; j += 2) {
+          const sx = x - Math.cos(a) * j * CONFIG.SEG_DIST;
+          const sy = y - Math.sin(a) * j * CONFIG.SEG_DIST;
+          if (Math.hypot(sx - p.x, sy - p.y) < minGap) {
+            clear = false;
+            break;
+          }
+        }
+        if (!clear) break;
+      }
+      if (!clear) break;
+    }
+
+    if (clear) { foundClearSpace = true; break; }
+  }
+  if (!foundClearSpace) return null;
+
+  const segs = [];                                  // сегменты: [0] — голова
+  for (let i = 0; i < CONFIG.START_LENGTH; i++) {
+    segs.push({ x: x - Math.cos(a) * i * CONFIG.SEG_DIST,
+                y: y - Math.sin(a) * i * CONFIG.SEG_DIST });
+  }
+  return { name, color, flag, isPlayer, score: 0,
+           segs, angle: a, target: a,
+           boost: false, boostTick: 0, aiTick: 0, danger: null, foodTarget: null };
+}
+
+function spawnBot() {
+  const bot = createSnake('', '#ffffff', false);
+  if (!bot) return;
+  bot.score = Math.floor(rand(CONFIG.BOT_START_SCORE_MIN, CONFIG.BOT_START_SCORE_MAX) / 100) * 100;
+  syncGrowthWithScore(bot);
+  snakes.push(bot);
+}
+
+// толщина змеи растёт вместе с длиной
+function radius(s) {
+  // Как на видео: в начале змейка тонкая, а с ростом счёта становится очень толстой (около 130.000 — максимум).
+  const sc = Math.min(1, Math.max(0, (s.score || 0) / 130000));
+  return 10.5 + 18 * sc;
+}
+
+// разница между углами, приведённая к диапазону от -π до +π
+function angDiff(a) {
+  while (a > Math.PI) a -= Math.PI * 2;
+  while (a < -Math.PI) a += Math.PI * 2;
+  return a;
+}
+
+function moveSnake(s) {
+  // 1. плавно поворачиваем голову к нужному углу
+  const diff = angDiff(s.target - s.angle);
+  const turn = s.isPlayer ? CONFIG.TURN_SPEED : CONFIG.BOT_TURN_SPEED;
+  s.angle += Math.max(-turn, Math.min(turn, diff));
+
+  // 2. двигаем голову вперёд
+  const boosting = s.boost;                 // ускорение ничего не стоит
+  const speed = boosting ? CONFIG.BOOST_SPEED : CONFIG.SPEED * (s.isPlayer ? 1 : CONFIG.BOT_SPEED_MULT);
+  const head = s.segs[0];
+  head.x += Math.cos(s.angle) * speed;
+  head.y += Math.sin(s.angle) * speed;
+
+  // 3. каждый следующий сегмент подтягивается к предыдущему
+  for (let i = 1; i < s.segs.length; i++) {
+    const p = s.segs[i - 1], c = s.segs[i];
+    const dx = p.x - c.x, dy = p.y - c.y;
+    const d = Math.hypot(dx, dy);
+    if (d > CONFIG.SEG_DIST) {
+      const k = (d - CONFIG.SEG_DIST) / d;
+      c.x += dx * k;
+      c.y += dy * k;
+    }
+  }
+
+}
+
+function grow(s, n) {
+  for (let i = 0; i < n; i++) {
+    const tail = s.segs[s.segs.length - 1];
+    s.segs.push({ x: tail.x, y: tail.y });
+  }
+}
+
+// Длина зависит только от набранных очков:
+// за каждые GROWTH_SCORE_STEP очков добавляется один сегмент.
+function syncGrowthWithScore(s) {
+  const targetLength = Math.min(CONFIG.MAX_SEGMENTS, CONFIG.START_LENGTH
+    + Math.floor((s.score || 0) / CONFIG.GROWTH_SCORE_STEP));
+  const missingSegments = targetLength - s.segs.length;
+  if (missingSegments > 0) grow(s, missingSegments);
+}
+
+function eat(s) {
+  const h = s.segs[0], r = radius(s);
+  let ate = false, coinHit = false;
+  for (const list of [food, coins]) {
+    for (let i = list.length - 1; i >= 0; i--) {
+      const f = list[i];
+      const dx = h.x - f.x, dy = h.y - f.y;
+      const lim = r + f.r + 6;
+      if (dx > lim || dx < -lim || dy > lim || dy < -lim) continue;      // быстрый отсев
+      if (dx * dx + dy * dy < lim * lim) {
+        s.score = (s.score || 0) + f.v;
+        s.gain = (s.gain || 0) + f.v;
+        list[i] = list[list.length - 1]; list.pop();                      // удаление без сдвига всего массива
+        ate = true;
+        if (s.isPlayer) coinHit = true;                  // звук и на монетах, и на шариках
+      }
+    }
+  }
+  if (ate) syncGrowthWithScore(s);
+  if (coinHit) playCoin();
+}
+
+// Возвращает причину смерти: 'wall', 'snake' или null.
+function isDead(s) {
+  const h = s.segs[0], r = radius(s);
+  if (Math.abs(h.x) > half || Math.abs(h.y) > half) {
+    // Игрок может выйти через борт, только когда набрал ставка × EXIT_MULTIPLIER.
+    if (s.isPlayer && (s.score || 0) < (s.exitScore || 0)) {
+      if (CONFIG.LOCKED_EXIT === 'lose') return 'locked';
+      h.x = Math.max(-half, Math.min(half, h.x));   // борт не выпускает
+      h.y = Math.max(-half, Math.min(half, h.y));
+      lockedHintUntil = performance.now() + 1400;   // показать подсказку
+      return null;
+    }
+    return 'wall';
+  }
+
+  for (const o of snakes) {
+    if (o === s) continue;
+    const lim = (r + radius(o)) * 0.7;
+    // Лоб в лоб с ботом убивает только бота: боты не видят игрока и таранят его головой.
+    const from = (s.isPlayer && !o.isPlayer) ? 1 : 0;
+    for (let i = from; i < o.segs.length; i++) {
+      const dx = h.x - o.segs[i].x, dy = h.y - o.segs[i].y;
+      if (dx * dx + dy * dy < lim * lim) return 'snake';
+    }
+  }
+  return null;
+}
+
+function die(s, deathReason) {
+  if (!snakes.includes(s)) return;            // защита от двойной смерти (иначе splice(-1) удалил бы чужую змею)
+  const cashedOutAtWall = s.isPlayer && deathReason === 'wall';
+
+  // Весь баланс змеи превращается в золото на поле (у игрока это можно выключить: DROP_PLAYER_GOLD).
+  // Игрок, вышедший через борт с выигрышем, деньги забрал: на поле они не остаются.
+  if (!cashedOutAtWall && (!s.isPlayer || CONFIG.DROP_PLAYER_GOLD)) dropGold(s, s.score || 0);
+  snakes.splice(snakes.indexOf(s), 1);
+  compactCoins();
+
+  if (s.isPlayer) {
+    if (cashedOutAtWall) {
+      showOverlay('¡FELICITACIONES!', fmt(s.score || 0) + ' Bs', 'Continuar');
+    } else {
+      showOverlay('¡FIN DEL JUEGO!', 'No se guardaron puntos', 'Continuar');
+    }
+  } else {
+    spawnBot();   // вместо погибшего бота появляется новый
+  }
+}
+
+// ============================================================
+//  «Мозг» бота
+// ============================================================
+// Только еда и монеты в радиусе 400 px от головы (без копирования огромных массивов каждый кадр).
+function foodAndCoins(h) {
+  const out = [];
+  for (const list of [food, coins]) {
+    for (const f of list) {
+      if (Math.abs(f.x - h.x) < 400 && Math.abs(f.y - h.y) < 400) out.push(f);
+    }
+  }
+  return out;
+}
+
+function thinkBot(s) {
+  const h = s.segs[0];
+  s.aiTick++;
+
+  // 1. у стены разворачиваемся к центру
+  const margin = CONFIG.BOT_WALL_MARGIN;
+  if (Math.abs(h.x) > half - margin || Math.abs(h.y) > half - margin) {
+    s.target = Math.atan2(-h.y, -h.x);
+    return;
+  }
+
+  // 2. если рядом чужое тело, отворачиваем от него
+  if (s.aiTick % CONFIG.BOT_REACT_TICKS === 0) {
+    s.danger = null;
+    let bestD = CONFIG.BOT_DANGER_DIST * CONFIG.BOT_DANGER_DIST;
+    for (const o of snakes) {
+      if (o === s) continue;
+      if (o.isPlayer && Math.random() < CONFIG.BOT_IGNORE_PLAYER) continue;   // игрока бот «не видит»
+      for (let i = 0; i < o.segs.length; i += 2) {
+        const dx = h.x - o.segs[i].x, dy = h.y - o.segs[i].y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < bestD) { bestD = d2; s.danger = o.segs[i]; }
+      }
+    }
+    if (s.danger && Math.random() < CONFIG.BOT_BLIND_CHANCE) s.danger = null;   // не заметил
+  }
+  if (s.danger) {
+    s.target = Math.atan2(h.y - s.danger.y, h.x - s.danger.x);
+    return;
+  }
+
+  // 3. ищем еду по курсу (раз в 15 кадров)
+  if (s.aiTick % CONFIG.BOT_FOOD_TICKS === 0) {
+    s.foodTarget = null;
+    const turnRadius = CONFIG.SPEED / CONFIG.TURN_SPEED;   // какую дугу делает змея при повороте
+    let bestD = CONFIG.BOT_FOOD_RANGE * CONFIG.BOT_FOOD_RANGE;
+    for (const f of foodAndCoins(h)) {
+      const dx = f.x - h.x, dy = f.y - h.y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 >= bestD) continue;
+      const a = angDiff(Math.atan2(dy, dx) - s.angle);   // насколько еда в стороне от курса
+      // Еду, которая слишком близко сбоку, пропускаем: к ней не повернуть,
+      // и змея будет бесконечно кружить на одном месте.
+      if (Math.abs(a) > 1.2) continue;
+      if (Math.sqrt(d2) < 2 * turnRadius * Math.abs(Math.sin(a)) - 15) continue;
+      bestD = d2;
+      s.foodTarget = { x: f.x, y: f.y };
+    }
+    if (s.foodTarget && Math.random() > CONFIG.BOT_FOOD_CHANCE) s.foodTarget = null;   // лень ехать за едой
+  }
+  if (s.foodTarget) {
+    const fx = s.foodTarget.x - h.x, fy = s.foodTarget.y - h.y;
+    if (Math.hypot(fx, fy) < 25) {
+      s.foodTarget = null;              // доехали, цель больше не нужна
+    } else {
+      s.target = Math.atan2(fy, fx);
+      return;
+    }
+  }
+
+  // 4. еды рядом нет: едем к далёкой точке на карте.
+  //    Доехали, берём новую случайную точку.
+  if (!s.waypoint || Math.hypot(s.waypoint.x - h.x, s.waypoint.y - h.y) < 150) {
+    s.waypoint = { x: rand(-half + 400, half - 400), y: rand(-half + 400, half - 400) };
+  }
+  s.target = Math.atan2(s.waypoint.y - h.y, s.waypoint.x - h.x);
+}
+
+// ============================================================
+//  Обновление и рисование
+// ============================================================
+function update() {
+  if (player) {
+    player.target = Math.atan2(mouse.y - H / 2, mouse.x - W / 2);
+    player.boost = boostKey;
+  }
+  tickN++;
+  for (let i = 0; i < snakes.length; i++) {
+    const s = snakes[i];
+    if (!s.isPlayer) thinkBot(s);
+    moveSnake(s);
+    if (s.isPlayer || ((tickN + i) & 1) === 0) eat(s);   // боты подбирают раз в 2 кадра: незаметно, но вдвое меньше работы
+  }
+
+  const deadSnakes = [];
+  for (const s of snakes) {
+    const deathReason = isDead(s);
+    if (deathReason) deadSnakes.push({ snake: s, reason: deathReason });
+  }
+  deadSnakes.forEach(({ snake, reason }) => die(snake, reason));
+  while (food.length < CONFIG.FOOD_COUNT) spawnFood();
+
+  // «+123 Bs» над головой, пока змея собирает монеты/еду (суммируется за ~0.25 с)
+  const now = performance.now();
+  for (const s of snakes) {
+    if (s.gain > 0 && now - (s.gainAt || 0) > 260) {
+      const h = s.segs[0];
+      if (Math.abs(h.x - cam.x) < W && Math.abs(h.y - cam.y) < H && floaters.length < 80) {
+        floaters.push({ x: h.x, y: h.y - radius(s) - 16, v: s.gain, t: now, big: s.isPlayer });
+      }
+      s.gain = 0; s.gainAt = now;
+    }
+  }
+
+  // если по какой-то причине ботов стало меньше, добираем (раз в ~1.5 с)
+  if (++botCheck % 90 === 0 && snakes.filter(x => !x.isPlayer).length < CONFIG.BOT_COUNT) spawnBot();
+
+  if (player && snakes.includes(player)) {
+    cam.x = player.segs[0].x;
+    cam.y = player.segs[0].y;
+  }
+}
+
+// Убираем совпадающие точки (свежевыросшие сегменты лежат стопкой в одной точке):
+// из-за них угол считался как 0 и полосы тела «ломались» на хвосте.
+function cleanPoints(segs) {
+  const out = [segs[0]], last = segs.length - 1;
+  for (let i = 1; i <= last; i++) {
+    const q = out[out.length - 1], d = Math.hypot(segs[i].x - q.x, segs[i].y - q.y);
+    if (d >= 4 || (i === last && d >= 0.5)) out.push(segs[i]);
+  }
+  return out;
+}
+
+// Плавная лента тела вместо отдельных круглых сегментов.
+function makeSnakePath(pts) {
+  const path = new Path2D();
+  if (!pts.length) return path;
+  path.moveTo(pts[0].x, pts[0].y);
+  if (pts.length === 1) return path;
+  for (let i = 1; i < pts.length - 1; i++) {
+    path.quadraticCurveTo(pts[i].x, pts[i].y, (pts[i].x + pts[i + 1].x) / 2, (pts[i].y + pts[i + 1].y) / 2);
+  }
+  const last = pts[pts.length - 1];
+  path.lineTo(last.x, last.y);
+  return path;
+}
+
+// Линия тела, сдвинутая вбок на off пикселей: из трёх таких линий складывается флаг.
+// Направление берём по соседям через одну точку (сглаживает дрожь), а сам сдвиг ограничиваем
+// на крутых изгибах, чтобы внутренняя полоса не сворачивалась в петлю.
+function makeOffsetPath(pts, off) {
+  const path = new Path2D(), n = pts.length;
+  if (!n) return path;
+  const P = [];
+  for (let i = 0; i < n; i++) {
+    const a = pts[Math.max(0, i - 2)], b = pts[Math.min(n - 1, i + 2)];
+    const ang = Math.atan2(b.y - a.y, b.x - a.x);
+    P.push({ x: pts[i].x - Math.sin(ang) * off, y: pts[i].y + Math.cos(ang) * off });
+  }
+  path.moveTo(P[0].x, P[0].y);
+  for (let i = 1; i < n - 1; i++) {
+    path.quadraticCurveTo(P[i].x, P[i].y, (P[i].x + P[i + 1].x) / 2, (P[i].y + P[i + 1].y) / 2);
+  }
+  if (n > 1) path.lineTo(P[n - 1].x, P[n - 1].y);
+  return path;
+}
+
+function drawStar(x, y, rad, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  for (let k = 0; k < 10; k++) {
+    const rr = k % 2 === 0 ? rad : rad * 0.43, a = -Math.PI / 2 + k * Math.PI / 5;
+    if (k === 0) ctx.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); else ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+  }
+  ctx.closePath(); ctx.fill();
+}
+
+const SKIN_PATTERNS = new Set(['tiger', 'pink', 'spots', 'cyan']);
+
+function drawFlagRibbon(s, path, r, pts) {
+  const c = s.flag.colors, pat = s.flag.pattern;
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // тонкая светлая кайма снаружи (как на видео)
+  ctx.strokeStyle = 'rgba(210,255,215,.28)';
+  ctx.lineWidth = r * 2.4;
+  ctx.stroke(path);
+
+  // тёмная окантовка
+  ctx.strokeStyle = 'rgba(5, 8, 18, .95)';
+  ctx.lineWidth = r * 2.2 + 3;
+  ctx.stroke(path);
+
+  // основа (на ней круглая голова и хвост)
+  ctx.strokeStyle = c[0];
+  ctx.lineWidth = r * 1.98;
+  ctx.stroke(path);
+
+  if (SKIN_PATTERNS.has(pat)) {
+    if (pat === 'tiger') {
+      ctx.lineCap = 'butt';
+      ctx.strokeStyle = c[1]; ctx.lineWidth = r * 1.98;
+      ctx.setLineDash([r * 0.5, r * 1.3]); ctx.stroke(path); ctx.setLineDash([]);
+    } else if (pat === 'pink') {
+      ctx.strokeStyle = c[1]; ctx.lineWidth = Math.max(2, r * 0.2);
+      ctx.setLineDash([0, r * 0.62]);
+      for (const o of [-0.5, 0.5]) ctx.stroke(makeOffsetPath(pts, r * o));
+      ctx.setLineDash([]);
+    } else if (pat === 'cyan') {
+      ctx.strokeStyle = c[1]; ctx.lineWidth = Math.max(2.5, r * 0.2);
+      ctx.setLineDash([0, r * 0.6]); ctx.stroke(path); ctx.setLineDash([]);
+    } else if (pat === 'spots') {
+      ctx.fillStyle = c[1];
+      for (let i = 2, k = 0; i < pts.length - 1; i += 3, k++) {
+        const p = pts[i], a = pts[i - 1], b = pts[i + 1];
+        const ang = Math.atan2(b.y - a.y, b.x - a.x), side = (k % 2 ? 1 : -1) * r * 0.38;
+        ctx.beginPath(); ctx.arc(p.x - Math.sin(ang) * side, p.y + Math.cos(ang) * side, r * 0.3, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  } else {
+    // флаг: три полосы вдоль тела. У Венесуэлы на видео ширина полос примерно 38% / 34% / 28%.
+    const ven = s.flag.country === 'Венесуэла';
+    const wB = ven ? r * 0.67 : r * 0.66, offB = ven ? r * 0.095 : 0;
+    const wR = ven ? r * 0.56 : r * 0.66, offR = ven ? r * 0.71 : r * 0.66;
+    const SG = ven ? -1 : 1;   // на видео у Венесуэлы жёлтая полоса слева по ходу змеи, красная справа
+    ctx.lineCap = 'butt';
+    ctx.strokeStyle = c[1] || c[0]; ctx.lineWidth = wB + 0.8;
+    ctx.stroke(offB ? makeOffsetPath(pts, SG * offB) : path);
+    ctx.strokeStyle = c[2] || c[0]; ctx.lineWidth = wR + 0.8;
+    ctx.stroke(makeOffsetPath(pts, SG * offR));
+
+    if (ven) {
+      // 8 белых точек-«звёзд» мелкой дугой по синей полосе, дуга повторяется вдоль тела (как на видео)
+      ctx.fillStyle = '#fff';
+      const dotR = Math.max(1.3, r * 0.055), sp = r * 0.2, period = r * 2.5;
+      let acc = 0, next = r * 0.6, j = 0, arc = 0;
+      ctx.beginPath();
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1], b = pts[i], seg = Math.hypot(b.x - a.x, b.y - a.y);
+        if (seg < 0.01) continue;
+        const nx = -(b.y - a.y) / seg, ny = (b.x - a.x) / seg;
+        while (acc + seg >= next) {
+          const t = (next - acc) / seg, x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t;
+          const u = (j - 3.5) / 3.5, lat = SG * (offB + r * 0.16 * (u * u - 0.5));
+          const dx0 = x + nx * lat, dy0 = y + ny * lat; ctx.moveTo(dx0 + dotR, dy0); ctx.arc(dx0, dy0, dotR, 0, Math.PI * 2);
+          j++;
+          if (j === 8) { j = 0; arc++; next = r * 0.6 + arc * (period + 7 * sp); } else next += sp;
+        }
+        acc += seg;
+      }
+      ctx.fill();
+    } else if (pat === 'squares') {
+      // Доминикана: белое тело с синими и красными плитками
+      ctx.strokeStyle = c[1]; ctx.lineWidth = r * 1.98; ctx.lineCap = 'round'; ctx.stroke(path);
+      for (let i = 2, k = 0; i < pts.length - 1; i += 3, k++) {
+        const p = pts[i], a = pts[i - 1], b = pts[i + 1];
+        const ang = Math.atan2(b.y - a.y, b.x - a.x), sz = r * 0.95;
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(ang);
+        ctx.fillStyle = k % 2 ? c[2] : c[0]; ctx.fillRect(-sz / 2, -sz / 2, sz, sz);
+        ctx.restore();
+        drawStar(p.x, p.y, Math.max(2.2, r * 0.17), '#fff');
+      }
+    }
+  }
+
+  // мягкий блик
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(255,255,255,.14)';
+  ctx.lineWidth = Math.max(2, r * 0.09);
+  ctx.stroke(path);
+  ctx.restore();
+}
+
+function drawSnake(s) {
+  const r = radius(s);
+  const pts = cleanPoints(s.segs);
+  const path = makeSnakePath(pts);
+  drawFlagRibbon(s, path, r, pts);
+
+  const h = s.segs[0];
+  const forwardX = Math.cos(s.angle), forwardY = Math.sin(s.angle);
+  const sideX = -forwardY, sideY = forwardX;
+
+  // Глаза как на видео: белые, с толстой чёрной обводкой, у переднего края головы, зрачок крупный и смотрит вперёд.
+  for (const side of [-1, 1]) {
+    const ex = h.x + forwardX * r * 0.42 + sideX * side * r * 0.62;
+    const ey = h.y + forwardY * r * 0.42 + sideY * side * r * 0.62;
+    const eyeR = r * 0.48;
+    ctx.beginPath(); ctx.arc(ex, ey, eyeR, 0, Math.PI * 2);
+    ctx.fillStyle = '#fff'; ctx.fill();
+    ctx.lineWidth = Math.max(2, r * 0.11); ctx.strokeStyle = '#05080f'; ctx.stroke();
+    const pupilR = eyeR * 0.62;
+    const px = ex + forwardX * eyeR * 0.3, py = ey + forwardY * eyeR * 0.3;
+    ctx.beginPath(); ctx.arc(px, py, pupilR, 0, Math.PI * 2);
+    ctx.fillStyle = '#05080f'; ctx.fill();
+    ctx.beginPath(); ctx.arc(px - pupilR * 0.3, py - pupilR * 0.35, pupilR * 0.22, 0, Math.PI * 2);
+    ctx.fillStyle = '#fff'; ctx.fill();
+  }
+
+  // Плашка со счётом над головой: у игрока зелёная, у ботов тёмная (как в видео).
+  const label = fmt(s.score) + ' Bs';
+  const me = s.isPlayer;
+  ctx.save();
+  ctx.font = (me ? '800 17px ' : '700 13px ') + 'Arial';
+  const bh = me ? 30 : 22;
+  const bw = Math.max(me ? 64 : 44, ctx.measureText(label).width + (me ? 24 : 16));
+  const bx = h.x - bw / 2, by = h.y - r - (me ? 58 : 46);
+  ctx.fillStyle = 'rgba(0,0,0,.28)';                    // «тень» плашки без shadowBlur
+  ctx.beginPath(); ctx.roundRect(bx, by + 2, bw, bh, me ? 9 : 7); ctx.fill();
+  ctx.fillStyle = me ? 'rgba(12,70,46,.95)' : 'rgba(10,16,24,.9)';
+  ctx.beginPath();
+  ctx.roundRect(bx, by, bw, bh, me ? 9 : 7);
+  ctx.fill();
+  ctx.strokeStyle = me ? '#8dffbd' : 'rgba(255,255,255,.28)';
+  ctx.lineWidth = me ? 2 : 1.2;
+  ctx.stroke();
+  ctx.fillStyle = '#fff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, h.x, by + bh / 2 + .5);
+  ctx.restore();
+}
+
+function exitUnlocked() {
+  return !!(player && snakes.includes(player) && (player.score || 0) >= (player.exitScore || 0));
+}
+
+function drawFloaters() {
+  const now = performance.now();
+  ctx.save();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(50,28,0,.9)'; ctx.fillStyle = '#FFD54A';
+  for (let i = floaters.length - 1; i >= 0; i--) {
+    const f = floaters[i], age = now - f.t;
+    if (age > 1100) { floaters.splice(i, 1); continue; }
+    const txt = '+' + fmt(f.v) + ' Bs', y = f.y - age * 0.03;
+    ctx.font = (f.big ? '800 17px ' : '800 13px ') + 'Arial';
+    ctx.globalAlpha = 1 - age / 1100;
+    ctx.strokeText(txt, f.x, y);
+    ctx.fillText(txt, f.x, y);
+  }
+  ctx.restore();
+}
+
+function snakeVisible(s) {
+  const m = radius(s) + 90;
+  const x0 = cam.x - W / 2 - m, x1 = cam.x + W / 2 + m, y0 = cam.y - H / 2 - m, y1 = cam.y + H / 2 + m;
+  for (const p of s.segs) if (p.x > x0 && p.x < x1 && p.y > y0 && p.y < y1) return true;
+  return false;
+}
+
+function draw() {
+  ctx.fillStyle = CONFIG.OUTSIDE_COLOR;            // фон за границей
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.save();
+  ctx.translate(W / 2 - cam.x, H / 2 - cam.y);   // камера
+
+  // поле: каменная мозаика с песчаными дорожками
+  ctx.fillStyle = '#6a8750';
+  ctx.fillRect(-half, -half, CONFIG.WORLD, CONFIG.WORLD);
+  if (bgTile.complete && bgTile.naturalWidth) {
+    ctx.save();
+    ctx.beginPath(); ctx.rect(-half, -half, CONFIG.WORLD, CONFIG.WORLD); ctx.clip();
+    const T = bgTile.width;
+    const sx = Math.floor((cam.x - W / 2 + half) / T) * T - half;
+    const sy = Math.floor((cam.y - H / 2 + half) / T) * T - half;
+    for (let x = sx; x < cam.x + W / 2; x += T)
+      for (let y = sy; y < cam.y + H / 2; y += T) ctx.drawImage(bgTile, x, y, T + 1, T + 1);
+    ctx.restore();
+  }
+
+  // граница поля: зелёная линия, ярко светится, когда выход открыт
+  const open = exitUnlocked();
+  ctx.save();
+  if (open) {   // свечение: две широкие полупрозрачные линии вместо тяжёлого shadowBlur
+    ctx.strokeStyle = 'rgba(61,255,143,.14)'; ctx.lineWidth = 34; ctx.strokeRect(-half, -half, CONFIG.WORLD, CONFIG.WORLD);
+    ctx.strokeStyle = 'rgba(61,255,143,.28)'; ctx.lineWidth = 20; ctx.strokeRect(-half, -half, CONFIG.WORLD, CONFIG.WORLD);
+  }
+  ctx.lineWidth = open ? 10 : 6;
+  ctx.strokeStyle = open ? '#3dff8f' : 'rgba(70,130,100,.8)';
+  ctx.strokeRect(-half, -half, CONFIG.WORLD, CONFIG.WORLD);
+  ctx.restore();
+
+  // еда и монеты
+  for (const f of food) {
+    if (Math.abs(f.x - cam.x) > W / 2 + 20 || Math.abs(f.y - cam.y) > H / 2 + 20) continue;
+    ctx.drawImage(pelletSprite, f.x - 11, f.y - 11, 22, 22);
+  }
+  for (const f of coins) {
+    if (Math.abs(f.x - cam.x) > W / 2 + 50 || Math.abs(f.y - cam.y) > H / 2 + 50) continue;
+    const ds = 52 * f.r / 17;
+    ctx.drawImage(coinSprite, f.x - ds / 2, f.y - ds / 2, ds, ds);
+  }
+
+  // змеи (те, что за экраном, не рисуем) и всплывающие суммы
+  for (const s of snakes) if (snakeVisible(s)) drawSnake(s);
+  drawFloaters();
+
+  ctx.restore();
+  drawHud();
+  drawLockedHint();
+}
+
+// Подсказка, когда игрок упёрся в борт, а цель ещё не набрана.
+let lockedHintUntil = 0;
+function drawLockedHint() {
+  if (!player || !snakes.includes(player) || performance.now() > lockedHintUntil) return;
+  const left = Math.max(0, (player.exitScore || 0) - (player.score || 0));
+  const msg = 'Salida bloqueada: te faltan ' + fmt(left) + ' Bs';
+  ctx.save();
+  ctx.font = '800 16px Arial';
+  const w = ctx.measureText(msg).width + 32;
+  const x = W / 2 - w / 2, y = safeTop + 110;
+  ctx.fillStyle = 'rgba(8,13,27,.92)';
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, 34, 12);
+  ctx.fill();
+  ctx.fillStyle = '#FFD43B';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(msg, W / 2, y + 17);
+  ctx.restore();
+}
+
+// Счёт на панели плавно «догоняет» реальный (раньше число и полоса прыгали рывками).
+let hudScore = 0, hudPlayer = null, hudT = 0;
+function drawHud() {
+  if (!player || !snakes.includes(player)) return;
+  const real = player.score || 0, target = player.exitScore || 1;
+  const now = performance.now();
+  if (hudPlayer !== player) { hudPlayer = player; hudScore = real; hudT = now; }
+  const dt = Math.min(100, now - hudT); hudT = now;
+  hudScore += (real - hudScore) * (1 - Math.exp(-dt / 140));
+  if (Math.abs(real - hudScore) < target * 0.0003) hudScore = real;
+  const score = hudScore;
+  const ratio = Math.min(1, score / target), open = real >= target;
+  const bw = Math.min(W - 20, 560), bx = (W - bw) / 2, by = safeTop + 10, bh = 46;
+
+  ctx.save();
+  // панель
+  const bg = ctx.createLinearGradient(0, by, 0, by + bh);
+  bg.addColorStop(0, 'rgba(16,40,62,.94)'); bg.addColorStop(1, 'rgba(8,20,34,.94)');
+  ctx.fillStyle = 'rgba(0,0,0,.22)';                    // «тень» панели без shadowBlur
+  ctx.beginPath(); ctx.roundRect(bx, by + 3, bw, bh, 16); ctx.fill();
+  ctx.fillStyle = bg;
+  ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 16); ctx.fill();
+  ctx.strokeStyle = 'rgba(140,200,225,.35)'; ctx.lineWidth = 1.5; ctx.stroke();
+
+  // текущий счёт слева, цель справа
+  ctx.font = '800 19px Arial'; ctx.textBaseline = 'middle';
+  const left = fmt(score), right = fmt(target);
+  // ширина под цифры фиксированная, иначе полоса «дёргается», когда меняется число знаков
+  const lw = ctx.measureText(fmt(target * 1.5)).width, rw = ctx.measureText(right).width;
+  ctx.fillStyle = '#fff';
+  ctx.textAlign = 'left';  ctx.fillText(left, bx + 16, by + bh / 2 + 1);
+  ctx.textAlign = 'right'; ctx.fillText(right, bx + bw - 16, by + bh / 2 + 1);
+
+  // полоса прогресса: бирюзовая, после цели — оранжевая
+  const tx = bx + 16 + lw + 14, tw = bw - 32 - lw - rw - 28, ty = by + bh / 2 - 5;
+  if (tw > 20) {
+    ctx.fillStyle = 'rgba(0,0,0,.5)';
+    ctx.beginPath(); ctx.roundRect(tx, ty, tw, 10, 5); ctx.fill();
+    if (ratio > 0.0005) {
+      const fw = Math.max(2, tw * ratio);
+      const gr = ctx.createLinearGradient(tx, 0, tx + tw, 0);
+      if (open) { gr.addColorStop(0, '#ff9a1f'); gr.addColorStop(1, '#ffd54a'); }
+      else      { gr.addColorStop(0, '#1fcfb2'); gr.addColorStop(1, '#8af5e3'); }
+      ctx.fillStyle = gr;
+      ctx.beginPath(); ctx.roundRect(tx, ty, fw, 10, Math.min(5, fw / 2)); ctx.fill();
+    }
+  }
+
+  // подсказка: куда ехать к зелёной линии
+  if (open) {
+    const h = player.segs[0];
+    const d = { L: h.x + half, R: half - h.x, U: h.y + half, D: half - h.y };
+    const k = Object.keys(d).reduce((a, b) => d[a] < d[b] ? a : b);
+    const msg = ({ L: '←', R: '→', U: '↑', D: '↓' })[k] + ' Hacia la línea verde';
+    ctx.font = '700 14px Arial';
+    const pw = ctx.measureText(msg).width + 28, px = W / 2 - pw / 2, py = by + bh + 8;
+    ctx.fillStyle = 'rgba(8,22,20,.92)';
+    ctx.beginPath(); ctx.roundRect(px, py, pw, 28, 14); ctx.fill();
+    ctx.strokeStyle = 'rgba(80,255,160,.5)'; ctx.lineWidth = 1.4; ctx.stroke();
+    ctx.fillStyle = '#b8ffd4'; ctx.textAlign = 'center';
+    ctx.fillText(msg, W / 2, py + 14.5);
+  }
+  ctx.restore();
+}
+
+// ============================================================
+//  Управление и запуск
+// ============================================================
+// Управление мышью и сенсорным экраном через Pointer Events.
+// Палец на кнопке ускорения и касания по меню рулить не должны (иначе змея разворачивалась к кнопке).
+let boostPointerId = null;
+function steer(e) {
+  if (e.pointerType !== 'mouse' && e.pointerType !== 'pen' && e.pointerType !== 'touch') return;
+  if (e.pointerId === boostPointerId) return;
+  if (e.pointerType === 'touch' && e.target && e.target.closest && e.target.closest('#mobileBoost, #overlay')) return;
+  mouse.x = e.clientX;
+  mouse.y = e.clientY;
+}
+addEventListener('pointermove', steer, { passive: true });
+addEventListener('pointerdown', steer, { passive: true });   // касание без движения тоже задаёт направление
+addEventListener('contextmenu', e => { if (!(e.target && e.target.id === 'stakeInput')) e.preventDefault(); });
+
+addEventListener('keydown', e => {
+  if (e.code !== 'Space') return;
+  if (e.target && e.target.id === 'stakeInput') return;          // в поле ставки пробел не блокируем
+  if (overlay.style.display !== 'none' && overlay.style.display !== '') return;   // в меню пробел нажимает кнопку
+  boostKey = true; e.preventDefault();
+});
+addEventListener('keyup', e => { if (e.code === 'Space') boostKey = false; });
+addEventListener('blur', () => { boostKey = false; });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { boostKey = false; mobileBoost.classList.remove('active'); boostPointerId = null; } });
+
+const mobileBoost = document.getElementById('mobileBoost');
+function startBoost(e) {
+  e.preventDefault();
+  boostKey = true;
+  boostPointerId = e.pointerId;
+  mobileBoost.classList.add('active');
+  if (mobileBoost.setPointerCapture && e.pointerId !== undefined) {
+    try { mobileBoost.setPointerCapture(e.pointerId); } catch (_) {}
+  }
+}
+function stopBoost(e) {
+  if (e) e.preventDefault();
+  boostKey = false;
+  boostPointerId = null;
+  mobileBoost.classList.remove('active');
+}
+mobileBoost.addEventListener('pointerdown', startBoost);
+mobileBoost.addEventListener('pointerup', stopBoost);
+mobileBoost.addEventListener('pointercancel', stopBoost);
+mobileBoost.addEventListener('lostpointercapture', stopBoost);
+mobileBoost.addEventListener('contextmenu', e => e.preventDefault());
+
+const overlay = document.getElementById('overlay');
+function setBoostVisible(on) { mobileBoost.style.visibility = on ? 'visible' : 'hidden'; }
+setBoostVisible(false);
+const INTRO_TEXT = document.getElementById('text').textContent;
+const stakeBoxEl = document.getElementById('stakeBox');
+const playBtnEl = document.getElementById('playBtn');
+let winTimer = null;
+const WIN_SCREEN_MS = 5000;   // сколько секунд показывается выигрыш, прежде чем появится окно ставки
+
+function setStakeVisible(on) {
+  stakeBoxEl.style.display = on ? 'flex' : 'none';
+  playBtnEl.style.display = on ? '' : 'none';
+}
+// Окно ставки (обычное стартовое меню)
+function showStakeScreen(title, text, btn) {
+  clearTimeout(winTimer);
+  hideWin();
+  setBoostVisible(false);
+  document.getElementById('title').textContent = title;
+  const overlayText = document.getElementById('text');
+  overlayText.textContent = text;
+  overlayText.classList.remove('result-score');
+  playBtnEl.textContent = btn;
+  setStakeVisible(true);
+  overlay.style.display = 'flex';
+}
+function showOverlay(title, text, btn) {
+  if (title === '¡FELICITACIONES!') { showWin(text); return; }
+  showStakeScreen(title, text, btn);
+}
+// Экран победы: галочка, сумма и две кнопки: «ещё раз» (та же ставка) и «домой».
+const winPanelEl = document.getElementById('winPanel');
+const titleEl = document.getElementById('title'), textEl = document.getElementById('text');
+function showWin(amountText) {
+  clearTimeout(winTimer);
+  setBoostVisible(false);
+  titleEl.style.display = 'none'; textEl.style.display = 'none';
+  setStakeVisible(false);
+  document.getElementById('winAmount').textContent = amountText;
+  winPanelEl.style.display = 'flex';
+  overlay.classList.add('win');
+  overlay.style.display = 'flex';
+  playWinSound();
+}
+function hideWin() {
+  winPanelEl.style.display = 'none';
+  overlay.classList.remove('win');
+  titleEl.style.display = ''; textEl.style.display = '';
+}
+const stakeInput = document.getElementById('stakeInput');
+const targetValue = document.getElementById('targetValue');
+function readStake() {
+  let v = Math.floor(Number(String(stakeInput.value).replace(/\D/g, '')));
+  if (!isFinite(v) || v < CONFIG.MIN_STAKE) v = CONFIG.DEFAULT_STAKE;
+  return Math.min(v, CONFIG.MAX_STAKE);
+}
+function updateTarget() {
+  const v = Math.floor(Number(String(stakeInput.value).replace(/\D/g, ''))) || CONFIG.DEFAULT_STAKE;
+  targetValue.textContent = fmt(Math.min(v, CONFIG.MAX_STAKE) * CONFIG.EXIT_MULTIPLIER);
+}
+document.getElementById('multLabel').textContent = CONFIG.EXIT_MULTIPLIER;
+stakeInput.value = CONFIG.DEFAULT_STAKE;
+updateTarget();
+stakeInput.addEventListener('input', updateTarget);
+stakeInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && playBtnEl.style.display !== 'none') playBtnEl.click();
+});
+
+document.getElementById('winAgain').addEventListener('click', () => { hideWin(); playBtnEl.click(); });
+document.getElementById('winHome').addEventListener('click', () => showStakeScreen('Culebrita', INTRO_TEXT, 'Jugar'));
+
+document.getElementById('playBtn').addEventListener('click', () => {
+  initAudio();
+  setTimeout(playCoin, 150);                          // проверочный сигнал на старте
+  if (player && snakes.includes(player)) return;     // игра уже идёт (защита от двойного нажатия)
+  clearTimeout(winTimer);
+  boostKey = false;
+  floaters.length = 0;
+  const stake = readStake();
+  stakeInput.value = stake;
+  updateTarget();
+  player = createSnake('Tú', CONFIG.PLAYER_COLOR, true);
+  if (player) {
+    player.stake = stake;
+    player.exitScore = stake * CONFIG.EXIT_MULTIPLIER;
+    player.score = 0;          // раунд ВСЕГДА начинается с нуля очков; ставка задаёт только цель выхода
+    snakes.push(player);
+    overlay.style.display = 'none';
+    setBoostVisible(true);
+  } else {
+    showOverlay('No hay espacio libre', 'Inténtalo de nuevo en unos segundos.', 'Reintentar');
+  }
+});
+
+// стартовое состояние: боты уже ползают на фоне меню
+for (let i = 0; i < CONFIG.BOT_COUNT; i++) spawnBot();
+
+// Логика идёт строго 60 раз в секунду независимо от экрана: на телефонах со 120 Гц
+// игра раньше шла вдвое быстрее. Рисуем на каждом кадре экрана.
+
+// ============================================================
+//  ЗВУК. Измерено по дорожке видео: единственный игровой звук — подбор монет.
+//  Две чистые синусоиды: 910 Гц, через ~37 мс 1362 Гц (квинта вверх), каждая ~20-40 мс.
+//  При подборе монет подряд получается ровная «дробь» около 13-14 раз в секунду.
+// ============================================================
+const SOUND = { COIN_LOW: 910, COIN_HIGH: 1362, COIN_GAP: 0.037, COIN_MIN_INTERVAL: 0.0735, VOLUME: 0.6 };
+let audioCtx = null, masterGain = null, soundOn = true, lastCoinSnd = 0;
+try { if (localStorage.getItem('culebrita_sound') === '0') soundOn = false; } catch (_) {}
+function initAudio() {
+  // iPhone: играть звук даже в беззвучном режиме
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (_) {}
+  if (!audioCtx) {
+    try {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return;
+      audioCtx = new AudioContextClass();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = SOUND.VOLUME;
+      masterGain.connect(audioCtx.destination);
+    } catch (_) {
+      audioCtx = null;
+      masterGain = null;
+      return;
+    }
+  }
+  // На мобильных Safari/Chrome контекст часто остаётся suspended,
+  // пока resume() не вызван непосредственно из действия пользователя.
+  if (audioCtx && audioCtx.state !== 'running') {
+    try {
+      const resumeResult = audioCtx.resume();
+      if (resumeResult && typeof resumeResult.catch === 'function') resumeResult.catch(() => {});
+    } catch (_) {}
+  }
+}
+function tone(freq, t0, dur, vol, type) {
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = type || 'sine'; o.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.linearRampToValueAtTime(vol, t0 + 0.006);          // быстрая атака
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);    // плавный спад
+  o.connect(g); g.connect(masterGain);
+  o.start(t0); o.stop(t0 + dur + 0.03);
+}
+function playCoin() {
+  if (!audioCtx || !soundOn || audioCtx.state !== 'running') return;
+  const now = audioCtx.currentTime;
+  if (now - lastCoinSnd < SOUND.COIN_MIN_INTERVAL) return;   // не чаще ~14 раз в секунду
+  lastCoinSnd = now;
+  tone(SOUND.COIN_LOW, now, 0.045, 0.16);
+  tone(SOUND.COIN_HIGH, now + SOUND.COIN_GAP, 0.05, 0.185);
+}
+// Победа: короткий восходящий перезвон (на видео этот звук не выделить из речи, поэтому это моя имитация).
+function playWinSound() {
+  if (!audioCtx || !soundOn || audioCtx.state !== 'running') return;
+  const now = audioCtx.currentTime;
+  tone(SOUND.COIN_LOW, now, 0.16, 0.16);
+  tone(SOUND.COIN_HIGH, now + 0.09, 0.18, 0.17);
+  tone(SOUND.COIN_HIGH * 1.333, now + 0.18, 0.5, 0.16);
+}
+const soundBtnEl = document.getElementById('soundBtn');
+function refreshSoundBtn() { soundBtnEl.textContent = soundOn ? '🔊' : '🔇'; }
+refreshSoundBtn();
+soundBtnEl.addEventListener('click', () => {
+  initAudio(); soundOn = !soundOn; refreshSoundBtn();
+  try { localStorage.setItem('culebrita_sound', soundOn ? '1' : '0'); } catch (_) {}
+  if (soundOn) playCoin();
+});
+// Разблокировка аудио отдельными пользовательскими жестами для iOS и Android.
+addEventListener('pointerdown', initAudio, { passive: true });
+addEventListener('touchstart', initAudio, { passive: true });
+addEventListener('pointerup', initAudio, { passive: true });
+addEventListener('click', initAudio);
+addEventListener('keydown', initAudio);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && audioCtx && audioCtx.state !== 'running') initAudio();
+});
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>
